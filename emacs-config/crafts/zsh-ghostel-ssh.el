@@ -246,7 +246,7 @@ Does nothing when no host can be determined.  REMOTE-DIR defaults to \"/\"."
   (when (derived-mode-p 'ssh-zsh-ghostel-mode)
     (let ((host (plist-get ssh-zsh-ghostel-ssh-options :host)))
       (when (member host '("ueos.dev" "donghe" "donghe.hk"
-                           "donghe.hk01" "donghe.hk02"))
+                           "donghe.hk01" "donghe.hk02" "m6" "m6.ex" "m2" "m4" "i7" "lx"))
         (let ((path (decode-coding-string
                      (base64-decode-string encoded-path) 'utf-8-unix)))
           (unless (and (string-prefix-p "/" path)

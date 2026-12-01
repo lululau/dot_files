@@ -615,3 +615,33 @@ if (( ! $+functions[_lx_osc7_report] )); then
   }
   precmd_functions+=(_lx_osc7_report)
 fi
+
+# In an SSH terminal, open this Mac's paths in the connecting Ghostel's Emacs.
+# Keep the existing ~/bin/ee behavior for local sessions.
+ee() {
+  emulate -L zsh
+  local tmux_ssh
+  if [[ -n $TMUX && -n $TMUX_PANE ]]; then
+    tmux_ssh=$(command tmux show-environment -t "$TMUX_PANE" SSH_CONNECTION 2>/dev/null)
+  fi
+  if [[ -z $SSH_CONNECTION && $tmux_ssh != SSH_CONNECTION=* ]]; then
+    command ee "$@"
+    return $?
+  fi
+  if (( $# != 1 )); then
+    print -u2 'usage: ee FILE_OR_DIRECTORY'
+    return 2
+  fi
+  if [[ ! -e $1 ]]; then
+    print -u2 -- "ee: path does not exist: $1"
+    return 1
+  fi
+
+  local absolute_path=${1:A} encoded
+  encoded=$(builtin printf '%s' "$absolute_path" | command base64 | command tr -d '\n') || return 1
+  if [[ -n $TMUX ]]; then
+    builtin printf '\ePtmux;\e\e]52;e;ee %s\a\e\\' "$encoded"
+  else
+    builtin printf '\e]52;e;ee %s\a' "$encoded"
+  fi
+}
