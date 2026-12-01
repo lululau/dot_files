@@ -241,6 +241,21 @@ Does nothing when no host can be determined.  REMOTE-DIR defaults to \"/\"."
   "Major mode for ssh zsh ghostel buffer."
   (setq-local ghostel-tramp-default-method (intern ssh-zsh-ghostel-tramp-method)))
 
+(defun lx/ssh-zsh-ghostel-ee (encoded-path)
+  "Open a path sent by ee in an allowed SSH terminal."
+  (when (derived-mode-p 'ssh-zsh-ghostel-mode)
+    (let ((host (plist-get ssh-zsh-ghostel-ssh-options :host)))
+      (when (member host '("ueos.dev" "donghe" "donghe.hk"
+                           "donghe.hk01" "donghe.hk02"))
+        (let ((path (decode-coding-string
+                     (base64-decode-string encoded-path) 'utf-8-unix)))
+          (unless (and (string-prefix-p "/" path)
+                       (not (string-search "\0" path)))
+            (user-error "ee: invalid remote path"))
+          ;; File access may block, so leave the terminal parser before opening it.
+          (run-at-time 0 nil #'find-file-other-window
+                       (concat "/rpc:" host ":" path)))))))
+
 (with-eval-after-load 'ghostel
   (advice-add #'ghostel--update-directory :before #'ssh-zsh-ghostel--prepare-for-directory-update))
 

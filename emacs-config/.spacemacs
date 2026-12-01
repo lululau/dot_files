@@ -106,6 +106,7 @@
                         ("lx/run-in-ghostel/set-blue-bar-cursor" lx/run-in-ghostel/set-blue-bar-cursor)
                         ("update-pwd" lx/run-in-ghostel/set-default-directory)
                         ("find-remote-file" lx/run-in-ghostel/find-remote-file)
+                        ("ee" lx/ssh-zsh-ghostel-ee)
                         ("sudo-find-remote-file" lx/run-in-ghostel/sudo-find-remote-file)
                         ("save-zsh-history" lx/run-in-ghostel/save-history-to-ghostel)
                         ("update-zsh-history-outcome" lx/run-in-ghostel/update-history-outcome-to-ghostel)))
