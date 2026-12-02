@@ -225,10 +225,16 @@
   (helm-zsh-ghostel-ssh-run "manjaro.z4"))
 
 ;;;###autoload
-(defun lx/ssh-to-lx ()
-  "ssh to lx.local via ghostel"
+(defun lx/ssh-to-i7 ()
+  "ssh to i7 via ghostel"
   (interactive)
-  (helm-zsh-ghostel-ssh-run "lx"))
+  (helm-zsh-ghostel-ssh-run "i7"))
+
+;;;###autoload
+(defun lx/ssh-to-i9 ()
+  "ssh to i9 via ghostel"
+  (interactive)
+  (helm-zsh-ghostel-ssh-run "i9"))
 
 ;;;###autoload
 (defun lx/ssh-to-ueos-dev ()

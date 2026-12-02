@@ -130,13 +130,13 @@
         ("osjd" jicai-dev "/rpc:jicai.dev:/data")
         ("osju" jicai-uat "/rpc:jicai.uat:/data")
         ("os6" ueos-dev "/rpc:ueos.dev:/data")
-        ("os7" ueos-prod "/rpc:ueos.prod:/data")
+        ("os7" i7 "/rpc:i7:/data")
         ("os8" manjaro "/rpc:manjaro.z4:~/")
         ("osdd" donghe "/rpc:donghe:/data")
         ("osd0" donghe-hk "/rpc:donghe.hk:/etc/nginx/conf.d")
         ("osd1" donghe-hk01 "/rpc:donghe.hk01:/data/qwenpaw/donghe-fof-test/data/workspaces")
         ("osd2" donghe-hk02 "/rpc:donghe.hk02:/data/qwenpaw/clerk/data/workspaces/fof-clerk")
-        ("os9" lx16 "/rpc:lx:~/")
+        ("os9" i9 "/rpc:i9:~/")
       ))
 
 ;; Cheat Sheets
