@@ -281,6 +281,13 @@ intercepted by Emacs' own `C-x' keymap."
   (interactive)
   (ghostel-send-key "x" "ctrl"))
 
+(defun evil-ghostel-send-M-x ()
+  "Send a single M-x to the ghostel terminal.
+Bound to \"C-x M-x\" so the chord can be forwarded without being
+intercepted by Emacs' own `M-x' command."
+  (interactive)
+  (ghostel-send-key "x" "meta"))
+
 (defun evil-ghostel-previous-prompt (&optional n)
   "Navigate to Nth previous prompt."
   (interactive "p")
@@ -326,9 +333,11 @@ intercepted by Emacs' own `C-x' keymap."
     (kbd "C-y") 'ghostel--self-insert
     (kbd "C-z") 'ghostel--self-insert
     (kbd "<delete>") 'ghostel-send-C-d
+    (kbd "C-x M-x") 'evil-ghostel-send-M-x
     (kbd "C-x C-x") 'evil-ghostel-send-C-x)
 
   (evil-define-key 'hybrid ghostel-mode-map
+    (kbd "C-x M-x") 'evil-ghostel-send-M-x
     (kbd "C-x C-x") 'evil-ghostel-send-C-x)
 
   ;; Normal state bindings
