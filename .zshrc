@@ -336,6 +336,19 @@ fi
 
 eval "$(starship init zsh)"
 
+# 窄终端（宽度 < 90，如 tmux 分屏）时切换精简 starship 配置：
+# 去掉所有语言/包版本号模块，目录截短为 fish 风格
+precmd_starship_width() {
+  if (( ${COLUMNS:-90} < 90 )); then
+    export STARSHIP_CONFIG="$HOME/.config/starship-narrow/starship.toml"
+  else
+    unset STARSHIP_CONFIG
+  fi
+}
+autoload -Uz add-zsh-hook
+add-zsh-hook precmd precmd_starship_width
+precmd_starship_width  # 首次立即生效
+
 [ -e "$HOME/Library/Preferences/org.dystroy.broot/launcher/bash/br" ] && source $HOME/Library/Preferences/org.dystroy.broot/launcher/bash/br
 
 # Do not start a new empty ssh-agent over a forwarded agent.

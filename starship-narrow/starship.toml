@@ -1,0 +1,19 @@
+format = """\
+    $username\
+    $hostname\
+    $kubernetes\
+    $directory\
+    $git_branch\
+    $git_state\
+    $git_status\
+    $hg_branch\
+    $docker_context\
+    $line_break\
+    $jobs\
+    $character\
+"""
+
+[directory]
+truncation_length = 4
+truncate_to_repo = true
+fish_style_pwd_dir_length = 1
