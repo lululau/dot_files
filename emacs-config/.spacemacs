@@ -298,6 +298,8 @@
                                             ;; (opencode :location (recipe :fetcher github :repo "colobas/opencode.el" :files ("*.el")))
                                             agent-shell
                                             ghostel
+                                            ;; Rex multiplexer 的 Emacs 客户端（依赖 ghostel，本机 server 由 Rex.app 运行）
+                                            (rexel :location (recipe :fetcher github :repo "dakra/rexel" :files ("lisp/*.el" "extensions/consult-rexel/*.el")))
                                             ;; (claude-code-ide :location (recipe :fetcher github :repo "manzaltu/claude-code-ide.el" :files ("*.el")))
                                             (clutch :location (recipe :fetcher github :repo "LuciusChen/clutch" :branch "main" :files ("*.el")))
                                             (chirp :location (recipe :fetcher github :repo "LuciusChen/chirp" :branch "main" :files ("*.el" "lisp/*.el")))
