@@ -22,15 +22,15 @@
   ;;   ——spaceline 的 buffer-id 段读它，位置恰好在 buffer 显示区。
   ;; - tab 名默认取该 tab 焦点 block 的当前工作目录（ghostel 的
   ;;   OSC 7 跟踪，`default-directory'），有标签则用标签。
-  ;; - 当前 block 所在 tab 加粗；session 激活的 tab 带 *——选中
-  ;;   Emacs 窗口时 rexel 自动 focus_block，激活态同步到所有
-  ;;   Rex 客户端，切换只需负责显示。
+  ;; - 点击 tab 切换，当前 block 所在 tab 用强调色；点击主机或
+  ;;   session 名打开会话菜单。session 激活的 tab 带 *。
+  ;;   切换 tab 时，在当前 Emacs pane 中显示它的焦点终端。
   ;; - 键位（仅 block buffer 内）：s-r s-N 切到 N 号 window，
   ;;   s-r s-\ 在最近两个 window 间来回，s-r s-b 用 helm 选
   ;;   host/session；其余键落到 rexel-prefix-map。
   ;; ------------------------------------------------------------------
 
-  (defface lx/rexel-tab-active '((t :inherit bold))
+  (defface lx/rexel-current-window '((t :inherit success :weight bold))
     "Rex window 列表里当前 block 所在 window（tab）的 face。"
     :group 'rexel)
 
@@ -45,12 +45,10 @@ tab 焦点 block 的 id（用于取工作目录）。")
 
   (defvar lx/rexel--tab-maps (make-hash-table :test #'equal)
     "window_id → tab 段的 mode-line 点击 keymap 缓存。")
+  (clrhash lx/rexel--tab-maps)
 
-  (defvar lx/rexel--active-tabs (make-hash-table :test #'equal)
-    "session_id → 当前激活 window 的 window_id。")
-
-  (defvar lx/rexel--last-tabs (make-hash-table :test #'equal)
-    "session_id → 激活前的上一个 window 的 window_id（s-r s-\\ 的目标）。")
+  (defvar lx/rexel--recent-tabs (make-hash-table :test #'equal)
+    "按 Rex 连接地址和 session ID 记录 Emacs 最近访问的两个 window ID。")
 
   (defvar-local lx/rexel--last-ml-dir nil
     "上次刷新 mode-line 时的 OSC 7 目录，用于检测变化。")
@@ -74,15 +72,12 @@ tab 焦点 block 的 id（用于取工作目录）。")
                                    (rexel--tab-block tab)))
                            (alist-get 'windows view)))
              (active (alist-get 'active_window_id view)))
-        ;; 记录「上一个激活的 window」，供 s-r s-\ 来回切换
-        (unless (equal active (gethash sid lx/rexel--active-tabs))
-          (when-let* ((prev (gethash sid lx/rexel--active-tabs)))
-            (puthash sid prev lx/rexel--last-tabs))
-          (puthash sid active lx/rexel--active-tabs))
+        (setq tabs (cl-sort tabs #'< :key #'car))
         (dolist (buf (rexel--session-buffers sid))
           (with-current-buffer buf
-            (setq lx/rexel--tabs (cl-sort tabs #'< :key #'car)
-                  lx/rexel--active-tab active))))))
+            (when (eq rexel--conn conn)
+              (setq lx/rexel--tabs tabs
+                    lx/rexel--active-tab active)))))))
 
   (defun lx/rexel--apply-view-tabs (orig conn sid view &rest _)
     "`rexel--apply-view' 的 :around advice：view 应用后同步 tab 列表。"
@@ -110,22 +105,23 @@ tab 焦点 block 的 id（用于取工作目录）。")
                        "\\." t)))
 
   (defun lx/rexel--tab-cwd (conn bid)
-    "block BID 终端的当前工作目录（缩写，远程带 host: 前缀），nil 取不到。"
+    "返回 block BID 终端的当前工作目录，取不到时返回 nil。"
     (when-let* ((buf (and conn bid (gethash bid (rexel--conn-blocks conn))))
                 ((buffer-live-p buf))
                 (dir (buffer-local-value 'default-directory buf))
                 ((not (string-empty-p dir))))
-      (let ((host (file-remote-p dir 'host))
-            (path (or (file-remote-p dir 'localname) dir)))
-        (concat (and host (concat host ":"))
-                (abbreviate-file-name (directory-file-name path))))))
+      dir))
 
   (defun lx/rexel--tab-segment (tab)
     "把 TAB 渲染成 mode-line 字符串段：序号:名称。"
     (pcase-let ((`(,number ,label ,wid ,block-ids ,focused-bid) tab))
-      (let* ((name (or label
-                       (lx/rexel--tab-cwd rexel--conn focused-bid)
-                       ""))
+      (let* ((dir (lx/rexel--tab-cwd rexel--conn focused-bid))
+             (host (and dir (file-remote-p dir 'host)))
+             (prefix (and host (concat host ":")))
+             (path (and dir
+                        (directory-file-name
+                         (or (file-remote-p dir 'localname) dir))))
+             (name (or label (and path (concat prefix (abbreviate-file-name path))) ""))
              (name (if (> (length name) 16)
                        (concat "…" (substring name (- (length name) 15)))
                      name))
@@ -137,11 +133,11 @@ tab 焦点 block 的 id（用于取工作目录）。")
                                     (equal wid lx/rexel--active-tab))
                                "*" ""))))
         (propertize text
-                    'face (if own 'lx/rexel-tab-active 'shadow)
+                    'face (if own 'lx/rexel-current-window 'shadow)
                     'help-echo (format "mouse-1: 切换到 Rex window %s"
-                                       (if (string-empty-p name)
-                                           (number-to-string number)
-                                         name))
+                                       (or (and path (concat prefix path))
+                                           label
+                                           (number-to-string number)))
                     'mouse-face 'mode-line-highlight
                     'local-map (lx/rexel--tab-map wid)))))
 
@@ -155,19 +151,63 @@ tab 焦点 block 的 id（用于取工作目录）。")
                          "rex"))
               (tabs (mapconcat #'lx/rexel--tab-segment lx/rexel--tabs " ")))
           (concat (propertize (format "[%s] [%s]" host label)
-                              'face 'mode-line-buffer-id)
+                              'face 'mode-line-buffer-id
+                              'help-echo "mouse-1 / mouse-3: 选择 Rex 主机和会话"
+                              'mouse-face 'mode-line-highlight
+                              'local-map lx/rexel--session-menu-map)
                   "  " tabs))
       (propertize (buffer-name) 'face 'mode-line-buffer-id)))
 
+  (defun lx/rexel--powerline-buffer-id (orig &optional face pad)
+    "在 Rex buffer 中保留每个 mode-line 项目的 face 和点击绑定。"
+    (if (bound-and-true-p rexel-block-mode)
+        ;; Powerline 的普通 buffer-id 会给整段套同一个 local-map。
+        (powerline-raw (concat " " (lx/rexel--buffer-identification)) face pad)
+      (funcall orig face pad)))
+
+  (with-eval-after-load 'powerline
+    (advice-add 'powerline-buffer-id :around #'lx/rexel--powerline-buffer-id))
+
   ;;; 切换 -----------------------------------------------------------
 
+  (defun lx/rexel--remember-current-tab ()
+    "记录当前 Rex buffer 所属的 window，返回 (当前 ID . 上一个 ID)。"
+    (when-let* ((conn rexel--conn)
+                (sid rexel--session-id)
+                (tab (seq-find (lambda (entry)
+                                 (member rexel--block-id (nth 3 entry)))
+                               lx/rexel--tabs)))
+      (let* ((key (cons (rexel--conn-endpoints conn) sid))
+             (wid (nth 2 tab))
+             (recent (gethash key lx/rexel--recent-tabs)))
+        (if (equal wid (car recent))
+            recent
+          (puthash key (cons wid (car recent)) lx/rexel--recent-tabs)))))
+
+  (defun lx/rexel--remember-window (window)
+    "记录当前选中的 Emacs 窗口 WINDOW 所显示的 Rex window。"
+    (when (eq window (selected-window))
+      (with-current-buffer (window-buffer window)
+        (lx/rexel--remember-current-tab))))
+
   (defun lx/rexel--switch-to-tab (wid)
-    "切换显示 window WID 的 tab；显示后 rexel 自动 focus 到 server，
-激活态随 view 事件同步到所有 Rex 客户端。"
+    "在当前 Emacs 窗口显示 Rex window WID 的焦点终端。"
     (if-let* ((conn rexel--conn)
               (sid rexel--session-id))
-        (rexel--tab-again conn sid wid
-                          (apply-partially #'rexel--show-tab conn sid))
+        (let ((window (selected-window)))
+          (lx/rexel--remember-current-tab)
+          (rexel--tab-again
+           conn sid wid
+           (lambda (_view tab)
+             (when (window-live-p window)
+               (let ((buffer (gethash (rexel--tab-block tab)
+                                      (rexel--conn-blocks conn))))
+                 (if (buffer-live-p buffer)
+                     (progn
+                       (set-window-buffer window buffer)
+                       (with-current-buffer buffer
+                         (rexel--window-selected window)))
+                   (message "rexel: 目标 window 没有可显示的终端")))))))
       (message "rexel: 未连接，无法切换 window")))
 
   (defun lx/rexel--tab-map (wid)
@@ -177,8 +217,8 @@ tab 焦点 block 的 id（用于取工作目录）。")
           (define-key map [mode-line mouse-1]
                       (lambda (event)
                         (interactive "e")
-                        (with-selected-window (posn-window (event-start event))
-                          (lx/rexel--switch-to-tab wid))))
+                        (select-window (posn-window (event-start event)))
+                        (lx/rexel--switch-to-tab wid)))
           (puthash wid map lx/rexel--tab-maps)
           map)))
 
@@ -188,16 +228,65 @@ tab 焦点 block 的 id（用于取工作目录）。")
         (lx/rexel--switch-to-tab (nth 2 tab))
       (message "rexel: session 没有 %d 号 window" n)))
 
-  (defun lx/rexel-last-window ()
-    "在最近激活过的两个 window（tab）之间来回切换。"
-    (interactive)
-    (if-let* ((conn rexel--conn)
-              (sid rexel--session-id)
-              (wid (gethash sid lx/rexel--last-tabs)))
-        (lx/rexel--switch-to-tab wid)
-      (message "rexel: 还没有可来回切换的上一个 window")))
+  (defun lx/rexel--step-window (offset)
+    "从当前 buffer 所属的 Rex window 按序号顺序移动 OFFSET 项。"
+    (if-let* ((index (cl-position-if (lambda (tab)
+                                       (member rexel--block-id (nth 3 tab)))
+                                     lx/rexel--tabs)))
+        (when (cdr lx/rexel--tabs)
+          (let ((tab (nth (mod (+ index offset) (length lx/rexel--tabs))
+                          lx/rexel--tabs)))
+            (lx/rexel--switch-to-tab (nth 2 tab))))
+      (message "rexel: 当前 buffer 没有对应的 window")))
 
-  ;;; helm 选 host / session -----------------------------------------
+  (defun lx/rexel-previous-window ()
+    "切换到同一 session 的前一个 Rex window，首项回到末项。"
+    (interactive)
+    (lx/rexel--step-window -1))
+
+  (defun lx/rexel-next-window ()
+    "切换到同一 session 的后一个 Rex window，末项回到首项。"
+    (interactive)
+    (lx/rexel--step-window 1))
+
+  (defun lx/rexel-last-window ()
+    "在当前 Rex session 最近访问的两个 window 之间来回切换。"
+    (interactive)
+    (if-let* ((wid (cdr (lx/rexel--remember-current-tab)))
+              ((seq-some (lambda (tab) (equal wid (nth 2 tab))) lx/rexel--tabs)))
+        (lx/rexel--switch-to-tab wid)
+      (message "rexel: 当前 session 没有可切换的上一个 window")))
+
+  ;;; 菜单和 Helm 选 host / session ----------------------------------
+
+  (defun lx/rexel--session-menu (event)
+    "从鼠标 EVENT 的位置打开 Rex 会话菜单。"
+    (interactive "e")
+    (let ((window (posn-window (event-start event))))
+      (lx/rexel--collect-sessions
+       (lambda (entries)
+         (cond
+          ((null entries)
+           (message "rexel: 没有找到任何 session"))
+          ((window-live-p window)
+           (let* ((items (mapcar (lambda (entry)
+                                  (pcase-let ((`(,host ,sid ,label) entry))
+                                    (cons (format "[%s] %s" (or (car host) "本机") label)
+                                          (list host sid))))
+                                entries))
+                  (items (seq-sort-by #'car #'string-lessp items))
+                  (choice (x-popup-menu event
+                                        (list "Rex" (cons "Rex 主机与会话" items)))))
+             (when (and choice (window-live-p window))
+               (select-window window)
+               (apply #'lx/rexel--open-session choice)))))))))
+
+  (defvar lx/rexel--session-menu-map
+    (let ((map (make-sparse-keymap)))
+      (define-key map [mode-line mouse-1] #'lx/rexel--session-menu)
+      (define-key map [mode-line mouse-3] #'lx/rexel--session-menu)
+      map)
+    "Rex mode-line 主机与会话名的鼠标绑定。")
 
   (defun lx/rexel--collect-sessions (callback)
     "异步收集全部 host 的 (HOST SID LABEL) 列表后调 CALLBACK。
@@ -279,6 +368,10 @@ tab 焦点 block 的 id（用于取工作目录）。")
 
   (define-key rexel-block-mode-map (kbd "s-r")
               (make-composed-keymap lx/rexel-s-map rexel-prefix-map))
+  (define-key rexel-block-mode-map (kbd "s-[") #'lx/rexel-previous-window)
+  (define-key rexel-block-mode-map (kbd "s-]") #'lx/rexel-next-window)
+  (define-key rexel-block-mode-map (kbd "M-<tab>") #'lx/rexel-last-window)
+  (define-key rexel-block-mode-map (kbd "M-TAB") #'lx/rexel-last-window)
 
   ;;; 接线：mode hook + 热升级 ---------------------------------------
 
@@ -303,6 +396,8 @@ buffer-id 段渲染它）；并撤销旧版前置 `mode-line-format' 的注入�
 
   (add-hook 'rexel-block-mode-hook #'lx/rexel--mode-line-setup)
   (advice-add 'ghostel--update-directory :after #'lx/rexel--directory-updated)
+  (advice-add 'rexel--window-selected :after #'lx/rexel--remember-window)
+  (advice-add 'rexel--window-shown :after #'lx/rexel--remember-window)
 
   ;; 热升级：重载本文件时，给已存在的 block buffer 应用新显示，
   ;; 并刷新一次各 session 的 view（补齐新的 tab 缓存结构）。
