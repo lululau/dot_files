@@ -104,9 +104,10 @@ tab 焦点 block 的 id（用于取工作目录）。")
   ;;; 渲染 -----------------------------------------------------------
 
   (defun lx/rexel--host-name ()
-    "本 block 的主机名：TRAMP 远程取其 host，本机取 `system-name' 短名。"
-    (or (file-remote-p default-directory 'host)
-        (car (split-string (system-name) "\\." t))))
+    "本 block 的主机名（取首段标签）：TRAMP 远程取其 host，本机取 `system-name'。"
+    (car (split-string (or (file-remote-p default-directory 'host)
+                           (system-name))
+                       "\\." t)))
 
   (defun lx/rexel--tab-cwd (conn bid)
     "block BID 终端的当前工作目录（缩写，远程带 host: 前缀），nil 取不到。"
@@ -244,22 +245,24 @@ tab 焦点 block 的 id（用于取工作目录）。")
      (lambda (entries)
        (if (null entries)
            (message "rexel: 没有找到任何 session")
-         (helm
-          :sources
-          `((name . "Rex host / session")
-            (candidates
-             . ,(mapcar (lambda (e)
+         ;; helm 传给 action 的候选可能丢失 text property，故按
+         ;; display 字符串在 cands 里 assoc 查回 (HOST SID)。
+         (let ((cands
+                (mapcar (lambda (e)
                           (pcase-let ((`(,host ,sid ,label) e))
-                            (propertize (format "[%s] %s" (or (car host) "本机") label)
-                                        'lx/entry (list host sid))))
-                        entries))
-            (action
-             . ("Switch to session"
-                . ,(lambda (cand)
-                     (pcase-let ((`(,host ,sid)
-                                  (get-text-property 0 'lx/entry cand)))
-                       (lx/rexel--open-session host sid))))))
-          :buffer "*helm rexel*")))))
+                            (cons (format "[%s] %s" (or (car host) "本机") label)
+                                  (list host sid))))
+                        entries)))
+           (helm
+            :sources
+            `((name . "Rex host / session")
+              (candidates . ,(mapcar #'car cands))
+              (action . (("Switch to session"
+                          . ,(lambda (cand)
+                               (pcase-let ((`(,host ,sid)
+                                            (cdr (assoc cand cands #'equal))))
+                                 (lx/rexel--open-session host sid)))))))
+            :buffer "*helm rexel*"))))))
 
   ;;; 键位：s-r 前缀（s-N / s-\\ / s-b，其余落 rexel-prefix-map）-----
 
@@ -289,6 +292,11 @@ buffer-id 段渲染它）；并撤销旧版前置 `mode-line-format' 的注入�
       (kill-local-variable 'mode-line-format))
     (setq mode-line-buffer-identification
           '(:eval (lx/rexel--buffer-identification)))
+    ;; ghostel 会按 `ghostel-buffer-identification-format' 重算并覆盖
+    ;; buffer-identification（OSC 7 目录/标题变化时触发）；block buffer
+    ;; 里置 nil 让它放手，普通 ghostel 终端不受影响。
+    (when (boundp 'ghostel-buffer-identification-format)
+      (setq-local ghostel-buffer-identification-format nil))
     (when (boundp 'spaceline-buffer-id-max-length)
       (setq-local spaceline-buffer-id-max-length 150))
     (force-mode-line-update))
