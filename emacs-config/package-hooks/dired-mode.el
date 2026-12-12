@@ -201,26 +201,13 @@ For directories, copy recursively."
             (user-error "No file at point")))
       (apply orig-fun args)))
 
-  (define-advice spacemacs/copy-directory-path (:around (orig-fun &rest args) dired-multiple)
-    "In Dired, copy directory paths of marked items (if any) or item at point, newline-separated."
+  (define-advice spacemacs/copy-directory-path (:around (orig-fun &rest args) dired-current-directory)
+    "In Dired, copy the directory containing the current line, ignoring marks."
     (if (derived-mode-p 'dired-mode)
-        (let* ((marked-files (dired-get-marked-files nil 'marked))
-               (files (or marked-files
-                          (let ((file (dired-get-filename nil t)))
-                            (and file (list file)))))
-               (dir-paths (mapcar (lambda (f)
-                                    (if (file-directory-p f)
-                                        (file-name-as-directory (file-truename f))
-                                      (file-name-directory (file-truename f))))
-                                  files))
-               (unique-dirs (delete-dups dir-paths)))
-          (if unique-dirs
-              (let ((joined-dirs (mapconcat #'identity unique-dirs "\n")))
-                (kill-new joined-dirs)
-                (message "%s" joined-dirs))
-            (user-error "No file at point")))
-      (apply orig-fun args)))
-  )
+        (let ((dir (dired-current-directory)))
+          (kill-new dir)
+          (message "%s" dir))
+      (apply orig-fun args))))
 
 (with-eval-after-load 'dired-x
   (define-key dired-mode-map (kbd "N") nil))
