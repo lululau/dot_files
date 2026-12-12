@@ -2,6 +2,9 @@
 
 (spacemacs|create-align-repeat-x "hash" "#")
 
+;; Spacemacs calls this helper even before helm-buffers loads helm-occur.
+(autoload 'helm-multi-occur-1 "helm-occur")
+
 (spacemacs/set-leader-keys
   "bk" #'lx/kill-buffer-interactively
   "gC" 'magit-commit
@@ -76,7 +79,10 @@
   "aojJ" #'org-journal-new-entry
   "aojg" #'org-journal-grid
   "aht" #'helm-tramp
-  "s*" #'spacemacs/helm-swoop-region-or-symbol
+  ;; Restore current-buffer search after helm-ag overrides these keys.
+  "ss" #'spacemacs/helm-occur
+  "sS" #'spacemacs/helm-occur-region-or-symbol
+  "s*" #'spacemacs/helm-occur-region-or-symbol
   "amm" #'lx/load-or-switch-to-emms
   "asn" #'ssh-tunnels
   "cv" #'customize-variable
