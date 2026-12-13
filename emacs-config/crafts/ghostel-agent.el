@@ -687,15 +687,18 @@ Uses `grok --always-approve' (auto-approve tool executions). Resume via
   "Send the current file or selection to a visible Ghostel agent shell.
 If the region is not active, sends @ABSOLUTE_FILE_PATH.
 Otherwise sends \"ABSOLUTE_FILE_PATH 中的第 M-N 行:\" plus a newline and the region text.
+In dired, sends the file named on the current line and ignores the region.
 After sending, deactivate the region when applicable and select the agent buffer window."
   (interactive)
-  (unless (buffer-file-name)
-    (user-error "Current buffer is not visiting a file"))
-  (let* ((had-region (use-region-p))
+  (let* ((dired-p (derived-mode-p 'dired-mode))
+         (filename (if dired-p (dired-get-filename) (buffer-file-name)))
+         (had-region (and (not dired-p) (use-region-p)))
          (agent-buffer (ghostel-agent--first-visible-agent-buffer)))
+    (unless filename
+      (user-error "Current buffer is not visiting a file"))
     (unless agent-buffer
       (user-error "No visible Ghostel agent buffer; show claude/opencode/omp/cursor/agy/grok Ghostel first"))
-    (let* ((abs-path (expand-file-name (buffer-file-name)))
+    (let* ((abs-path (expand-file-name filename))
            (str
             (if had-region
                 (let* ((beg (region-beginning))

@@ -1338,7 +1338,8 @@ This function is called at the very end of Spacemacs initialization."
     (add-hook 'prog-mode-hook 'evil-goggles-mode)
     (add-hook 'text-mode-hook 'send-to-ghostel-mode)
     (add-hook 'text-mode-hook 'evil-goggles-mode)
-    (add-hook 'fundamental-mode-hook 'send-to-ghostel-mode)))
+    (add-hook 'fundamental-mode-hook 'send-to-ghostel-mode)
+    (add-hook 'dired-mode-hook 'send-to-ghostel-mode)))
 
   (custom-set-faces
    '(docker-face-active ((t (:inherit bold :foreground "SeaGreen2")))))
