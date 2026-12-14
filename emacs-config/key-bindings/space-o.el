@@ -102,7 +102,8 @@
         ("ocK" k9s ("~/.k9s"))
         ("oc9" k9s2 ("~/.k9s"))
         ("ocq" arql ("~/.arql.d"))
-        ("ocm" maven ("~/.m2/settings.xml"))
+        ("ocm" monq ("~/.monq.d"))
+        ("ocM" maven ("~/.m2/settings.xml"))
         ("ocv" vimrc ("~/.vimrc"))))
 
 ;; Org files
