@@ -301,6 +301,8 @@
                                             ;; (claude-code-ide :location (recipe :fetcher github :repo "manzaltu/claude-code-ide.el" :files ("*.el")))
                                             (clutch :location (recipe :fetcher github :repo "LuciusChen/clutch" :branch "main" :files ("*.el")))
                                             (chirp :location (recipe :fetcher github :repo "LuciusChen/chirp" :branch "main" :files ("*.el" "lisp/*.el")))
+                                            ;; pele: Mermaid 编辑 + 实时 SVG 预览（native 模块按需下载至 ~/.emacs.d/pele/modules/，配置见 package-hooks/pele.el）
+                                            (pele :location (recipe :fetcher github :repo "LuciusChen/pele.el" :branch "main" :files ("*.el")))
                                             (helm-dired-history :location (recipe :fetcher github :repo "lululau/helm-dired-history"))
                                             ;; json layer 的 json-mode 已被 json5-mode (lululau/json5-mode) 替代，见 excluded-packages
                                             (json5-mode :location (recipe :fetcher github :repo "lululau/json5-mode"))
