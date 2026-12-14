@@ -178,9 +178,10 @@ For directories, copy recursively."
                (files (or marked-files
                           (let ((file (dired-get-filename nil t)))
                             (and file (list file)))))
-               (truenames (mapcar #'file-truename files)))
-          (if truenames
-              (let ((joined-paths (mapconcat #'identity truenames "\n")))
+               ;; 保留符号链接路径（file-truename 会把 ~/cascode 解析成 /Volumes/pv/...）
+               (paths (mapcar #'expand-file-name files)))
+          (if paths
+              (let ((joined-paths (mapconcat #'identity paths "\n")))
                 (kill-new joined-paths)
                 (message "%s" joined-paths))
             (user-error "No file at point")))

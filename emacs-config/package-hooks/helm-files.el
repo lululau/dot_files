@@ -17,9 +17,10 @@
 
 (defun lx/helm-copy-file-path (_candidate)
   "Copy absolute path(s) of the Helm selection / marked files.
-Mirrors `spacemacs/copy-file-path' for Helm file candidates."
+Same semantics as `spacemacs/copy-file-path': keep symlinked path
+components as shown (expand-file-name, not file-truename)."
   (let* ((files (helm-marked-candidates))
-         (paths (mapcar #'file-truename files))
+         (paths (mapcar #'expand-file-name files))
          (joined (mapconcat #'identity paths "\n")))
     (kill-new joined)
     (message "%s" joined)))
