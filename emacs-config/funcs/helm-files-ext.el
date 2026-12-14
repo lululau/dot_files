@@ -1,6 +1,13 @@
 ;; -*- lexical-binding: t; -*-
 
 (defvar helm-fd-switches)
+;; helm-fd's default switches include --no-ignore, which turns off all
+;; ignore files (.gitignore etc.); with --hidden, .git and .venv-like
+;; directories show up.  Drop --no-ignore so fd honors .gitignore again
+;; (--hidden kept for dotfiles), and exclude .git explicitly since it is
+;; never listed in .gitignore.
+(setq helm-fd-switches
+      '("--hidden" "--exclude" ".git" "--type" "f" "--type" "d" "--color" "always"))
 (defvar helm-pattern)
 
 (defun lx/helm-fd-keywords-process ()
