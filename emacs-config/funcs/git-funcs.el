@@ -93,6 +93,46 @@ output and result can be watched."
           (magit-merge-arguments))))
 
 ;;;###autoload
+(defun lx/magit-file-path (&optional absolute)
+  "Return the path of the file at point in Magit status/revision buffers.
+The path is relative to the repository root by default.  With
+non-nil ABSOLUTE, return the absolute path instead.  Works on file
+headings and inside diff hunks.  Interactively, a prefix argument
+returns the absolute path; the returned path is also copied to the
+kill ring and displayed in the echo area."
+  (interactive "P")
+  (require 'magit)
+  (let ((file (magit-file-at-point)))
+    (unless file
+      (user-error "No file at point"))
+    (let ((path (if absolute
+                    (expand-file-name file (or (magit-toplevel)
+                                               default-directory))
+                  file)))
+      (when (called-interactively-p 'any)
+        (kill-new path)
+        (message "%s" path))
+      path)))
+
+;;;###autoload
+(defun lx/magit-file-path-absolute ()
+  "Copy the absolute path of the file at point in a Magit buffer.
+Bound to \"y f\" in Magit buffers."
+  (interactive)
+  (let ((path (lx/magit-file-path t)))
+    (kill-new path)
+    (message "%s" path)))
+
+;;;###autoload
+(defun lx/magit-file-path-relative ()
+  "Copy the repository-relative path of the file at point in a Magit buffer.
+Bound to \"y F\" in Magit buffers."
+  (interactive)
+  (let ((path (lx/magit-file-path)))
+    (kill-new path)
+    (message "%s" path)))
+
+;;;###autoload
 (defun lx/magit-merge-into (branch &optional args)
   "Merge current branch/HEAD into BRANCH without switching away or deleting it."
   (interactive (lx/magit--read-merge-into-args))
