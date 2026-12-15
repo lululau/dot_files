@@ -117,6 +117,7 @@
                              ("/releases/[0-9]+/\\(app\\|lib\\)" . hi-yellow)))
 
 ;; (setq dired-quick-sort-group-directories-last ?y)
+(setq dired-quick-sort-sort-by-last "time")   ;; mtime，新→旧
 
 (defun dotspacemacs/layers ()
 
