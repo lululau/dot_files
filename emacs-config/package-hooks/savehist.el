@@ -1,11 +1,20 @@
 ;; -*- lexical-binding: t; -*-
 
 ;; `savehist' cannot merge `savehist-additional-variables' (see the FIXME in
-;; savehist.el), so an Emacs session started when the shared history file was
-;; small will overwrite entries recorded by later sessions (last writer wins).
-;; Before each save, union the on-disk dired history back into memory, keeping
-;; only entries that still exist (or are remote) so deleted directories do not
-;; accumulate.
+;; savehist.el), and it silently omits an additional variable if that variable
+;; is not in `savehist-additional-variables' or is unbound when saving.
+;; Persist `helm-dired-history-variable' defensively:
+;; - register it in `savehist-additional-variables' here instead of relying
+;;   on the tail of `dotspacemacs/user-config' being reached;
+;; - merge the on-disk savehist value and a dedicated backup file into memory
+;;   at startup and before every save;
+;; - keep the backup file updated so history survives a session that
+;;   overwrites or drops the field from savehist-file.
+
+(defun lx/savehist--helm-dired-history-backup-file ()
+  (expand-file-name "helm-dired-history.eld"
+                    (file-name-directory savehist-file)))
+
 (defun lx/savehist--helm-dired-history-alive-p (dir)
   (or (file-remote-p dir)
       ;; Syntactic check for TRAMP-like /rpc:host: paths in case the file name
@@ -13,31 +22,58 @@
       (and (stringp dir) (string-match-p "\\`/[^/:]+:" dir))
       (file-directory-p dir)))
 
-(defun lx/savehist-merge-helm-dired-history ()
-  "Merge the on-disk `helm-dired-history-variable' into the in-memory value.
-Runs from `savehist-save-hook', before the additional variables are written."
-  (when (and (boundp 'helm-dired-history-variable)
-             (listp helm-dired-history-variable)
-             (boundp 'savehist-file)
-             (file-readable-p savehist-file))
+(defun lx/savehist--read-helm-dired-history (file)
+  "Return the `helm-dired-history-variable' value stored in FILE, if any."
+  (when (and (stringp file) (file-readable-p file))
     (with-temp-buffer
-      (insert-file-contents savehist-file)
+      (insert-file-contents file)
       (goto-char (point-min))
-      (let (form disk)
+      (let (form val)
         (condition-case nil
             (while (setq form (read (current-buffer)))
               (when (and (eq (car-safe form) 'setq)
                          (eq (car-safe (cdr form)) 'helm-dired-history-variable))
-                (setq disk (car (cddr form)))))
-          (end-of-file nil))
-        (when (eq (car-safe disk) 'quote) (setq disk (cadr disk)))
-        (when (and (listp disk)
-                   (> (length disk) (length helm-dired-history-variable)))
-          (setq helm-dired-history-variable
-                (delete-dups
-                 (append helm-dired-history-variable
-                         (seq-filter #'lx/savehist--helm-dired-history-alive-p
-                                     disk)))))))))
+                (setq val (car (cddr form)))))
+          (error nil))
+        (when (eq (car-safe val) 'quote) (setq val (cadr val)))
+        (and (listp val) val)))))
+
+(defun lx/savehist--write-helm-dired-history-backup (value)
+  (when (and value (listp value))
+    (let* ((file (lx/savehist--helm-dired-history-backup-file))
+           (tmp (concat file ".tmp")))
+      (with-temp-file tmp
+        (prin1 (list 'setq 'helm-dired-history-variable (list 'quote value))
+               (current-buffer))
+        (insert "\n"))
+      (rename-file tmp file t))))
+
+(defun lx/savehist-merge-helm-dired-history ()
+  "Merge persisted dired histories into memory and refresh the backup file.
+Runs from `after-init-hook' and `savehist-save-hook'."
+  (when (boundp 'savehist-file)
+    (let* ((mem (and (boundp 'helm-dired-history-variable)
+                     (listp helm-dired-history-variable)
+                     helm-dired-history-variable))
+           (disk (lx/savehist--read-helm-dired-history savehist-file))
+           (backup (lx/savehist--read-helm-dired-history
+                    (lx/savehist--helm-dired-history-backup-file)))
+           (merged (delete-dups
+                    (append
+                     mem
+                     (seq-filter
+                      #'lx/savehist--helm-dired-history-alive-p
+                      (seq-difference disk mem #'equal))
+                     (seq-filter
+                      #'lx/savehist--helm-dired-history-alive-p
+                      (seq-difference backup
+                                      (append mem disk)
+                                      #'equal))))))
+      (when merged
+        (setq helm-dired-history-variable merged)
+        (lx/savehist--write-helm-dired-history-backup merged)))))
 
 (with-eval-after-load 'savehist
+  (add-to-list 'savehist-additional-variables 'helm-dired-history-variable)
+  (add-hook 'after-init-hook #'lx/savehist-merge-helm-dired-history)
   (add-hook 'savehist-save-hook #'lx/savehist-merge-helm-dired-history))
