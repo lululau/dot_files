@@ -1,19 +1,33 @@
 ;; -*- lexical-binding: t; -*-
 
 ;; `savehist' cannot merge `savehist-additional-variables' (see the FIXME in
-;; savehist.el), and it silently omits an additional variable if that variable
-;; is not in `savehist-additional-variables' or is unbound when saving.
-;; Persist `helm-dired-history-variable' defensively:
-;; - register it in `savehist-additional-variables' here instead of relying
-;;   on the tail of `dotspacemacs/user-config' being reached;
-;; - merge the on-disk savehist value and a dedicated backup file into memory
-;;   at startup and before every save;
+;; savehist.el), and it silently omits an additional variable when
+;; `savehist-printable' returns nil.  Emacs string objects can be mutated in
+;; place with text properties (e.g. `org-rich-yank' adds a buffer object to
+;; strings on the kill ring); if such a string is shared with
+;; `helm-dired-history-variable', printing that variable fails and savehist
+;; drops it entirely.  Persist the history defensively:
+;; - strip text properties from entries before storing/saving;
+;; - register the variable in `savehist-additional-variables' here instead of
+;;   relying on the tail of `dotspacemacs/user-config' being reached;
+;; - merge memory, savehist-file and a dedicated backup file at startup and
+;;   before every save, dropping directories that no longer exist;
 ;; - keep the backup file updated so history survives a session that
 ;;   overwrites or drops the field from savehist-file.
 
 (defun lx/savehist--helm-dired-history-backup-file ()
   (expand-file-name "helm-dired-history.eld"
                     (file-name-directory savehist-file)))
+
+(defun lx/savehist--helm-dired-history-normalize (value)
+  "Strip text properties from entries of VALUE and remove duplicates."
+  (when (listp value)
+    (delete-dups
+     (mapcar (lambda (dir)
+               (if (stringp dir)
+                   (substring-no-properties dir)
+                 dir))
+             value))))
 
 (defun lx/savehist--helm-dired-history-alive-p (dir)
   (or (file-remote-p dir)
@@ -41,7 +55,9 @@
 (defun lx/savehist--write-helm-dired-history-backup (value)
   (when (and value (listp value))
     (let* ((file (lx/savehist--helm-dired-history-backup-file))
-           (tmp (concat file ".tmp")))
+           (tmp (concat file ".tmp"))
+           (print-circle nil)
+           (print-quoted t))
       (with-temp-file tmp
         (prin1 (list 'setq 'helm-dired-history-variable (list 'quote value))
                (current-buffer))
@@ -52,12 +68,14 @@
   "Merge persisted dired histories into memory and refresh the backup file.
 Runs from `after-init-hook' and `savehist-save-hook'."
   (when (boundp 'savehist-file)
-    (let* ((mem (and (boundp 'helm-dired-history-variable)
-                     (listp helm-dired-history-variable)
-                     helm-dired-history-variable))
-           (disk (lx/savehist--read-helm-dired-history savehist-file))
-           (backup (lx/savehist--read-helm-dired-history
-                    (lx/savehist--helm-dired-history-backup-file)))
+    (let* ((mem (lx/savehist--helm-dired-history-normalize
+                 (and (boundp 'helm-dired-history-variable)
+                      helm-dired-history-variable)))
+           (disk (lx/savehist--helm-dired-history-normalize
+                  (lx/savehist--read-helm-dired-history savehist-file)))
+           (backup (lx/savehist--helm-dired-history-normalize
+                    (lx/savehist--read-helm-dired-history
+                     (lx/savehist--helm-dired-history-backup-file))))
            (merged (delete-dups
                     (append
                      mem
@@ -73,7 +91,17 @@ Runs from `after-init-hook' and `savehist-save-hook'."
         (setq helm-dired-history-variable merged)
         (lx/savehist--write-helm-dired-history-backup merged)))))
 
+(defun lx/savehist--helm-dired-history-update-filter (args)
+  "Strip text properties from DIR before `helm-dired-history--update'."
+  (if (and args (stringp (car args)))
+      (cons (substring-no-properties (car args)) (cdr args))
+    args))
+
 (with-eval-after-load 'savehist
   (add-to-list 'savehist-additional-variables 'helm-dired-history-variable)
   (add-hook 'after-init-hook #'lx/savehist-merge-helm-dired-history)
   (add-hook 'savehist-save-hook #'lx/savehist-merge-helm-dired-history))
+
+(with-eval-after-load 'helm-dired-history
+  (advice-add 'helm-dired-history--update :filter-args
+              #'lx/savehist--helm-dired-history-update-filter))
