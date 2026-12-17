@@ -7,7 +7,21 @@
 (declare-function tramp-rpc--set-route-connection-property "tramp-rpc-transport" (vec property value))
 (declare-function tramp-rpc-file-name-p "tramp-rpc" (vec-or-filename))
 
+;; crafts/ 路径必须在文件加载时计算：with-eval-after-load 的闭包会在 tramp-rpc
+;; 懒加载时执行（例如启动时 persp 恢复远端 buffer 触发 file-remote-p → autoload），
+;; 那一刻 load-file-name/buffer-file-name 都是 nil，(file-name-directory nil) 会直接
+;; 抛 wrong-type-argument 并炸掉整个 dired 恢复链（2026-12-17 启动报错的根因）。
+(defvar lx/tramp-rpc-vscode--crafts-dir
+  (expand-file-name
+   "../crafts" (file-name-directory (or load-file-name buffer-file-name))))
+
 (with-eval-after-load 'tramp-rpc
+  ;; crafts/ 上的 VS Code 式延迟优化层：dired 后台预取、目录自动 watch、
+  ;; watched 路径缓存 TTL 无限化、异步保存。纯 advice 实现，不改上游包，
+  ;; `M-x lx/tramp-rpc-vscode-mode' 一键全关回退纯上游行为。
+  (add-to-list 'load-path lx/tramp-rpc-vscode--crafts-dir)
+  (require 'tramp-rpc-vscode)
+
   ;; ls-lisp (which tramp-rpc delegates listings to) mangles GNU-style
   ;; switches: "--quoting-style=..." wipes the rest of the string and
   ;; "--sort=none" turns into -S.  Normalize them before parsing, so
