@@ -85,13 +85,18 @@ lease's transport dies, entries fall back to normal TTL semantics."
   :type 'boolean
   :group 'lx/tramp-rpc-vscode)
 
-(defcustom lx/tramp-rpc-vscode-disable-remote-vc-p nil
+(defcustom lx/tramp-rpc-vscode-disable-remote-vc-p t
   "When non-nil, disable VC integration for remote RPC buffers.
 Kills the per-`find-file' git probing round-trips at the cost of the
 mode-line branch segment, diff-hl fringe marks and `C-x v' on remote
 buffers.  Magit itself is unaffected: it never consults vc.  Runs on
 `find-file-hook' at depth -90 so it precedes `vc-refresh-state', and
-re-implements the `backup-inhibited' protection vc would have set."
+re-implements the `backup-inhibited' protection vc would have set.
+
+Benchmark (2026-12-17, m6.ex): find-file 1.93s -> 1.10s (-42%), RPC 47
+-> 29; save 666ms -> 375ms.  Enabled by default since remote VC probing
+dominates real find-file latency while magit covers the actual git
+workflows."
   :type 'boolean
   :group 'lx/tramp-rpc-vscode)
 
